@@ -1927,6 +1927,13 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     Z.lookRules === '规矩与组件' && Z.mkInstall === '装进我的规范' && Z.sysApply === '应用这套规范' && Z.mkInstalled.includes('我的设计规范') &&
     E.lookBrand === 'Guidelines' && E.mkTypeSys === 'Design guidelines' && E.mkInstall === 'Add to my guidelines' && E.lookRules === 'Rules & components' && E.sysApply === 'Apply guidelines')
   check('设计规范和规矩与组件不撞名，状态里看技能也不叫设计规范', Z.lookBrand !== Z.lookRules && E.lookBrand !== E.lookRules && !Z.stSkill.includes('设计规范'))
+  check('产品看板在检查面板、排在需求说明后面，不在规矩与组件里',
+    Z.benchTitle === '产品看板' && Z.an === '需求说明' && Z.checkTab === '排版问题' &&
+    Z.lookRules === '规矩与组件' && Z.rulesTabHint.includes('检查') && Z.rulesTabHint.includes('需求说明') && !Z.rulesTabHint.includes('右边是产品看板') &&
+    E.benchTitle === 'Product board' && E.an === 'Notes' && E.checkTab === 'Layout' &&
+    E.lookRules === 'Rules & components' && /Check/.test(E.rulesTabHint) && /Notes/.test(E.rulesTabHint) &&
+    Z.benchEmptyTip.includes('需求说明') && E.benchEmptyTip.includes('Notes') &&
+    Z.benchAll === '全部' && E.benchAll === 'All' && Z.benchAccept === '做成什么样' && E.benchYamlShow === 'Show source')
   const PROTO = new Set(['sysExtractText', 'sysNewText', 'sysApplyText', 'styleAutoOld']) // 发给模型的协议文字：旧聊天记录、技能都认，原样留着
   const left = Object.keys(Z).filter((k) => typeof Z[k] === 'string' && !PROTO.has(k) && /设计系统/.test(Z[k]))
   const leftEn = Object.keys(E).filter((k) => typeof E[k] === 'string' && !PROTO.has(k) && /design system|brand system/i.test(E[k]))
