@@ -1,0 +1,99 @@
+/**
+ * 四条检查 + 只读看板。虚构产品，不写真实产品名。
+ *   node test/product-bench-check.mjs
+ */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { stringifyYaml } from '../lib/product-bench/yaml-lite.js'
+import { loadSlices } from '../lib/product-bench/loader.js'
+import { checkIntent, constraintCycle } from '../lib/product-bench/check.js'
+import { boardOf } from '../lib/product-bench/board.js'
+
+let pass = 0
+let fail = 0
+function check(name, ok, extra = '') {
+  if (ok) { pass++; console.log(`✓ ${name}`) } else { fail++; console.log(`✗ ${name} ${extra}`) }
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-check-'))
+const P = path.join(tmp, 'design', 'slices', 'product')
+const B = path.join(tmp, 'design', 'slices', 'business')
+fs.mkdirSync(P, { recursive: true })
+fs.mkdirSync(B, { recursive: true })
+fs.mkdirSync(path.join(tmp, 'design', 'slices', 'tech'), { recursive: true })
+
+fs.writeFileSync(path.join(P, 'feat.home.yaml'), stringifyYaml({
+  id: 'feat.home', kind: 'product', title: '首页宫格', screen: 'home',
+  bindings: ['nav.home', 'grid.card'], status: 'done',
+}))
+fs.writeFileSync(path.join(P, 'feat.checkout.yaml'), stringifyYaml({
+  id: 'feat.checkout', kind: 'product', title: '结账页', screen: 'checkout',
+  bindings: ['form.phone', 'form.submit'], status: 'now',
+  forbid: ['代买', '后台九屏进一期'],
+  depends: ['feat.home'],
+}))
+fs.writeFileSync(path.join(B, 'biz.ledger.yaml'), stringifyYaml({
+  id: 'biz.ledger', kind: 'business', title: '账本', status: 'blocked',
+  blocked_by: ['主体未触发'],
+  forbid: ['卖广告位'],
+}))
+fs.writeFileSync(path.join(tmp, 'design', 'slices', 'tech', 'adr-one.yaml'), stringifyYaml({
+  id: 'adr-one', kind: 'tech', title: '不换框架', status: 'done',
+  overturn: '多人同时写库', protect: ['js/core/'],
+}))
+fs.writeFileSync(path.join(tmp, 'design', 'bindings.json'), JSON.stringify({
+  'form.submit': 'feat.checkout',
+  'form.phone': 'feat.checkout',
+  'nav.home': 'feat.home',
+}))
+fs.writeFileSync(path.join(tmp, 'design', 'protect.txt'), 'js/core/\njs/robots/\n')
+
+const pack = loadSlices(tmp)
+const bench = { ...pack, root: tmp }
+
+{
+  const r = checkIntent(bench, { screens: ['home'], bindings: ['form.submit'], files: ['css/site.css'], actions: ['发邮件'] })
+  check('四条全过', r.ok, (r.failures || []).map((f) => f.message).join(';'))
+}
+
+{
+  const r = checkIntent(bench, { screens: ['admin'] })
+  check('屏未入图失败', !r.ok && r.failures.some((f) => f.code === 'no-screen'))
+}
+
+{
+  const r = checkIntent(bench, { bindings: ['form.ghost'] })
+  check('新绑定未入图失败', !r.ok && r.failures.some((f) => f.code === 'unbound'))
+}
+
+{
+  const r = checkIntent(bench, { files: ['js/core/kit.js'] })
+  check('保护清单拦住 kit.js', !r.ok && r.failures.some((f) => f.code === 'protected' && f.message.includes('kit.js')))
+}
+
+{
+  const r = checkIntent(bench, { actions: ['代买'] })
+  check('禁边拦住代买', !r.ok && r.failures.some((f) => f.code === 'forbidden'))
+}
+
+{
+  const cyc = [
+    { id: 'a', depends: ['b'] },
+    { id: 'b', depends: ['a'] },
+  ]
+  const hit = constraintCycle(cyc)
+  check('约束层环检测', hit && hit.includes('a') && hit.includes('b'))
+  check('无环 depends 通过', !constraintCycle(bench.slices))
+}
+
+{
+  const board = boardOf(bench.slices)
+  check('看板四列都有', board.now.length === 1 && board.blocked.length === 1 && board.done.length >= 1 && board.forbid.length >= 2)
+  check('现在改是结账页', board.now[0].id === 'feat.checkout')
+  check('禁边含代买', board.forbid.some((x) => x.title === '代买'))
+}
+
+fs.rmSync(tmp, { recursive: true, force: true })
+console.log(`\n${pass} passed, ${fail} failed`)
+process.exit(fail ? 1 : 0)

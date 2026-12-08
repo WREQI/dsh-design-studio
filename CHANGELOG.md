@@ -10,6 +10,10 @@ Full release history for `dsh-design-studio` (**61** releases from `v0.3.0` to `
 
 ---
 
+## Unreleased
+
+- **商业产品设计台（引擎通用）**：新增 `check_product_bench`、`open_product_slice`（共 15 个工具）；开工前四条检查、只读四列看板、点绑定打开切片。产品名写在项目的 `design/slices/`，不写进插件。画布文件不动。
+
 <a id="v261"></a>
 ## [v2.6.1](https://github.com/OrderG-X/dsh-design-studio/releases/tag/v2.6.1) (2026-12-08)
 

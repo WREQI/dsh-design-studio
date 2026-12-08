@@ -120,7 +120,7 @@ check('工作台本体不再自己挂技能（交给技能那行）', mounted.le
 // 工具那行：挂 preview_page；工作台关着时调用会说清楚
 const tools = []
 toolRow.apply({ tools: { register: (t) => tools.push(t) } })
-check('工具那行挂上 preview_page、check_design、look_design、extract_design_system、handoff_design、compare_design、find_photos、find_icons、use_icons、use_fonts、pick_style、save_frame', tools.map((x) => x.name).join() === 'preview_page,read_design_changes,check_design,look_design,extract_design_system,handoff_design,compare_design,find_photos,find_icons,use_icons,use_fonts,pick_style,save_frame' && tools[0].parameters.required.includes('target') && tools.find(x => x.name === 'extract_design_system').parameters.required.includes('sources') && tools.find(x => x.name === 'compare_design').parameters.required.includes('url'))
+check('工具那行挂上 preview_page、check_design、look_design、extract_design_system、handoff_design、compare_design、check_product_bench、open_product_slice、find_photos、find_icons、use_icons、use_fonts、pick_style、save_frame', tools.map((x) => x.name).join() === 'preview_page,read_design_changes,check_design,look_design,extract_design_system,handoff_design,compare_design,check_product_bench,open_product_slice,find_photos,find_icons,use_icons,use_fonts,pick_style,save_frame' && tools[0].parameters.required.includes('target') && tools.find(x => x.name === 'extract_design_system').parameters.required.includes('sources') && tools.find(x => x.name === 'compare_design').parameters.required.includes('url'))
 const saved = studio.tracker
 studio.tracker = null
 let msg = ''
@@ -392,8 +392,8 @@ studio.tracker = saved
       failRes.code === 500 && failRes.body.ok === false && memAfterFail === true && invAfterFail === invBeforeFail &&
       retryRes.code === 200 && retryRes.body.enabled === false,
       JSON.stringify({ failRes, memAfterFail, invBeforeFail, invAfterFail, retryRes }))
-    check('会话级开关：关闭后 13 个工具 when 返回 false、强行执行报错、ui-design 技能隐身并刷新缓存，其他会话不受影响',
-      regTools.length === 13 && toolsOff && toolsOther && /已关闭设计工作台/.test(guardMsg) &&
+    check('会话级开关：关闭后 15 个工具 when 返回 false、强行执行报错、ui-design 技能隐身并刷新缓存，其他会话不受影响',
+      regTools.length === 15 && toolsOff && toolsOther && /已关闭设计工作台/.test(guardMsg) &&
       listOff.length === 0 && getOff === undefined && listOther.length === 1 && listBack.length === 1 && toolsBack && skillInv >= 3 && skillInv === invBeforeAbort)
     check('会话级开关：关闭后 agent/pre-step 不注入设计上下文，重开恢复；会话归档自动清理',
       preOff.messages.length === 1 && preOn.messages.length > 1 && stArc.body.enabled === true)
