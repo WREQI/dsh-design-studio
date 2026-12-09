@@ -151,6 +151,20 @@ test('并发目录替换无部分写入', async t => {
   assert.match(fs.readFileSync(vue, 'utf8'), /hello/)
 })
 
+
+test('拒绝 design 与 phase1-dcd 写盘目标', t => {
+  const root = setup(t)
+  assert.throws(() => planVueGeneration(root, 'design/out', options), /设计目录/)
+  assert.throws(() => planVueGeneration(root, 'design', options), /设计目录/)
+  assert.throws(() => planVueGeneration(root, 'src/phase1-dcd/page', options), /phase1-dcd/)
+  const canvas = path.join(root, 'canvas-html')
+  fs.mkdirSync(canvas, { recursive: true })
+  assert.throws(
+    () => planVueGeneration(root, 'canvas-html/out', { ...options, designRoot: canvas }),
+    /设计目录/,
+  )
+})
+
 test('拒绝路径逃逸、目录链接和缺失检查上下文', t => {
   const root = setup(t)
   assert.throws(() => planVueGeneration(root, '../escape', options))

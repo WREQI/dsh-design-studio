@@ -1993,7 +1993,10 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     T.vueLogicFromDesignHtml(sampleHtml).includes('const x = 1') &&
     T.genBindingsForScope([{ screen: 'home', bindings: ['go'] }], ['home']).join() === 'go' &&
     T.genActionsFromDesignHtml(sampleHtml).join() === 'open' &&
-    T.genDestRejected('/design', '/design/out') === 'design')
+    T.genDestRejected('/design', '/design/out') === 'design' &&
+    T.genDestRejected('/canvas', '/canvas/page') === 'design' &&
+    T.genDestRejected('', '/foo/Phase1-DCD/bar') === 'phase1-dcd' &&
+    T.genDestRejected('/canvas', '/other') === '')
   check('产品看板详情独立滚动，窄窗抽屉可关闭且不主动滚动列表',
     /\.dd-bwork\{display:grid;grid-template-columns:minmax\(0,1fr\) 350px/.test(T.STYLE) &&
     /\.dd-bcols\{[^}]*overflow:auto/.test(T.STYLE) && /\.dd-bench \.dd-bopen\{overflow:auto/.test(T.STYLE) &&
