@@ -96,6 +96,30 @@ const bench = { ...pack, root: tmp }
   fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
 }
 
+
+{
+  const r = checkIntent(bench, { screens: ['index'] })
+  check('无别名时 index 未入图', !r.ok && r.failures.some((f) => f.code === 'no-screen'))
+}
+
+{
+  fs.writeFileSync(path.join(tmp, 'design', 'screen-aliases.json'), JSON.stringify({ index: 'home' }))
+  check('别名 index→home 裸键 pass', checkIntent(bench, { screens: ['index'] }).ok)
+  check('别名 index→home .html pass', checkIntent(bench, { screens: ['index.html'] }).ok)
+  fs.writeFileSync(path.join(tmp, 'README.md'), '# 新章节\n未梳理\n')
+  const reqHome = { id: 'req.alias.home', source: { path: 'README.md', heading: '新章节', sectionHash: sectionHash('# 新章节\n旧内容') }, classification: 'rule', sliceIds: ['feat.home'], reason: '', phase: '一期' }
+  fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [reqHome] }))
+  check('别名后规划范围落到 home', checkIntent(bench, { screens: ['index'] }).reviews.some((f) => f.code === 'source_changed'))
+  fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
+  try { fs.unlinkSync(path.join(tmp, 'README.md')) } catch { /* */ }
+  fs.unlinkSync(path.join(tmp, 'design', 'screen-aliases.json'))
+}
+
+{
+  const r = checkIntent(bench, { screens: ['screen-home'] })
+  check('screen- 前缀匹配 home 切片', r.ok, (r.failures || []).map((f) => f.message).join(';'))
+}
+
 {
   const r = checkIntent(bench, { screens: ['admin'] })
   check('屏未入图失败', !r.ok && r.failures.some((f) => f.code === 'no-screen'))
