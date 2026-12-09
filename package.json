@@ -56,7 +56,10 @@
     "README.en.md",
     "assets/art/*.webp",
     "assets/hero-sm.jpg",
-    "assets/demo.gif", "assets/showcase", "assets/motion", "THIRD_PARTY_NOTICES.md",
+    "assets/demo.gif",
+    "assets/showcase",
+    "assets/motion",
+    "THIRD_PARTY_NOTICES.md",
     "gallery-seed"
   ],
   "icon": "./icon.svg",
@@ -80,5 +83,12 @@
     "@deepseek-ai/dsh-tools": {
       "optional": true
     }
+  },
+  "devDependencies": {
+    "dompurify": "^3.2.4",
+    "esbuild": "^0.25.0",
+    "isomorphic-dompurify": "^2.22.0",
+    "jsdom": "^26.0.0",
+    "marked": "^15.0.7"
   }
 }

@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { sectionsOf, sectionHash, loadPlanning, documentHistory } from '../lib/product-planning/index.js'
+import { renderPlanningHtml } from '../lib/product-planning/markdown-render.js'
 import { planningRoute } from '../lib/product-planning/routes.js'
 
 function fixture(t) {
@@ -79,7 +80,7 @@ test('Git 历史返回正文与补丁，章节可按标题截取', t => {
   assert.match(secHist[1].section.content, /# Plan\noriginal/)
 })
 
-test('路由返回文本而非 HTML 并拒绝未发现文件', async t => {
+test('路由返回 text 与消毒 html 并拒绝未发现文件', async t => {
   const root = fixture(t)
   const route = planningRoute({ admit: () => true, tracker: { stateOf: () => ({ target: { kind: 'file', root } }) } })
   async function get(url) { let result; await route({ method: 'GET', url }, { writeHead: (status, headers) => { result = { status, headers } }, end: body => { result.body = JSON.parse(body.toString()) } }); return result }
@@ -87,6 +88,8 @@ test('路由返回文本而非 HTML 并拒绝未发现文件', async t => {
   assert.equal(response.status, 200)
   assert.match(response.headers['Content-Type'], /application\/json/)
   assert.match(response.body.text, /original/)
+  assert.match(response.body.html, /<p>original<\/p>/)
+  assert.doesNotMatch(response.body.html, /^#/m)
   assert.equal((await get('/planning?session=s&path=..%2FREADME.md')).status, 404)
 })
 
@@ -105,3 +108,73 @@ test('历史路由拒绝未登记文档，已登记返回正文', async t => {
   assert.equal(hist.status, 200)
   assert.match(hist.body.history[0].text, /hello/)
 })
+
+const ROBO_ARCH_SNIPPET = `## 二、商业化架构（客户 × 深度 × 工具）
+
+六件事是同一条链，不是六个模块：**卖给谁 → 先做谁 → 做多深 → 为什么回来 → 跟谁抢 → 钱从哪来、站能不能开着。**
+
+| 层 | 卖什么 | 靠哪把工具 | 何时 |
+|---|---|---|---|
+| L1 展示 | 免费引流，3D + 机型页 | T1 承接（T4 二期，一期没有筛选器） | 一期 |
+| L2 导购 | 帮买家判断买不买 | T3 标称稿 | 一期上 T3 |
+
+\`inline\` and **bold** plus *italic*.
+
+<script>alert(1)</script><img src=x onerror=alert(1)>
+`
+
+test('GFM 渲染为消毒 HTML', () => {
+  const html = renderPlanningHtml('# Title\n\n**bold** *italic* `\`code\``\n\n- one\n- two\n\n```js\nx()\n```')
+  assert.match(html, /<h1[^>]*>Title<\/h1>/)
+  assert.doesNotMatch(html, /^#/m)
+  assert.match(html, /<strong>bold<\/strong>/)
+  assert.match(html, /<em>italic<\/em>/)
+  assert.match(html, /<code>code<\/code>/)
+  assert.match(html, /<pre>/)
+  assert.match(html, /<ul>/)
+  assert.doesNotMatch(html, /<script/i)
+  assert.doesNotMatch(html, /onerror/i)
+})
+
+test('RoboLabs 商业化架构片段表格回归', () => {
+  const html = renderPlanningHtml(ROBO_ARCH_SNIPPET)
+  assert.match(html, /<h2[^>]*>二、商业化架构/)
+  assert.match(html, /<table>/)
+  assert.match(html, /<th[^>]*>层<\/th>/)
+  assert.match(html, /L1 展示/)
+  assert.doesNotMatch(html, /<script/i)
+})
+
+test('loadPlanning 与历史条目附带 html', t => {
+  const root = fixture(t)
+  registerDoc(root, 'docs/nested/plan.md')
+  const loaded = loadPlanning(root)
+  const doc = loaded.documents.find(d => d.path === 'docs/nested/plan.md')
+  assert.match(doc.html, /<h1[^>]*>Plan<\/h1>/)
+  assert.ok(doc.sections.every(s => typeof s.html === 'string' && s.html.length))
+  execFileSync('git', ['-C', root, 'init', '-q'])
+  execFileSync('git', ['-C', root, 'config', 'user.email', 't@test'])
+  execFileSync('git', ['-C', root, 'config', 'user.name', 't'])
+  execFileSync('git', ['-C', root, 'add', 'docs/nested/plan.md', 'design/planning.json'])
+  execFileSync('git', ['-C', root, 'commit', '-q', '-m', 'v1'])
+  const hist = documentHistory(root, 'docs/nested/plan.md')
+  assert.match(hist[0].html, /<h1[^>]*>Plan<\/h1>/)
+})
+
+test('历史路由保留 patch 并返回 html', async t => {
+  const root = fixture(t)
+  registerDoc(root, 'README.md')
+  execFileSync('git', ['-C', root, 'init', '-q'])
+  execFileSync('git', ['-C', root, 'config', 'user.email', 't@test'])
+  execFileSync('git', ['-C', root, 'config', 'user.name', 't'])
+  execFileSync('git', ['-C', root, 'add', 'README.md', 'design/planning.json'])
+  execFileSync('git', ['-C', root, 'commit', '-q', '-m', 'init readme'])
+  const route = planningRoute({ admit: () => true, tracker: { stateOf: () => ({ target: { kind: 'file', root } }) } })
+  async function get(url) { let result; await route({ method: 'GET', url }, { writeHead: (status, headers) => { result = { status, headers } }, end: body => { result.body = JSON.parse(body.toString()) } }); return result }
+  const hist = await get('/planning?session=s&path=README.md&history=1')
+  assert.equal(hist.status, 200)
+  assert.match(hist.body.history[0].text, /hello/)
+  assert.match(hist.body.history[0].html, /hello/)
+  assert.ok('patch' in hist.body.history[0])
+})
+
