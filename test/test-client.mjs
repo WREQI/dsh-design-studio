@@ -292,10 +292,20 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   const tabs = findEl(mine, (el) => el.props?.className?.includes('ddp-mineseg'))
   const buttons = tabs?.children.flat() || []
   buttons.find((button) => text(button) === '设计规范')?.props.onClick()
-  check('作品加载时也能从我的进入设计规范，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '产品看板,设计,收藏,设计规范' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
+  check('作品加载时也能从我的进入设计规范，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '规划,产品看板,设计,收藏,设计规范' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
   const mineEn = mod._test.LibraryView({ t: mod._test.makeT({ locale: { bind: () => (key) => mod._test.EN[key] } }), tab: 'works', setTab: () => {} })
-  check('英文我的页签：Designs / Favorites / Guidelines', (findEl(mineEn, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []).map(text).join(',') === 'Product board,Designs,Favorites,Guidelines')
+  check('英文我的页签：Designs / Favorites / Guidelines', (findEl(mineEn, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []).map(text).join(',') === 'Planning,Product board,Designs,Favorites,Guidelines')
 }
+{
+  const { planningSectionLabel, planningIssueLabel, planningCatalogAlert, planningSectionNavLabel, planningDocBody, planningHistorySnippet } = mod._test
+  check('规划：无标题节显示占位', planningSectionLabel('') === '（无标题节）' && planningSectionLabel('总则') === '总则')
+  check('规划：读取根因区分未绑仓库', planningCatalogAlert({ ok: false, issues: [{ code: 'root_missing' }] }).includes('design/slices'))
+  check('规划：重复标题目录带行号', planningSectionNavLabel([{ heading: 'A', line: 1 }, { heading: 'A', line: 9 }], { heading: 'A', line: 9 }) === 'A · 第 9 行')
+  check('规划：历史优先正文再补丁', planningHistorySnippet({ text: '全文' }) === '全文' && planningHistorySnippet({ patch: 'diff' }) === 'diff')
+  check('规划：章节 API 返回 section', planningDocBody({ section: { content: '# x' } }, 'x') === '# x')
+  check('规划：来源变更标签', planningIssueLabel('source_changed') === '来源变更')
+}
+
 // 回到顶部、点当前页签回顶、二级栏吸顶
 {
   const { homeTabAct, scrollToTop, ToTop, TOP_AT, LibraryView, makeT, EN, STYLE } = mod._test
@@ -1931,7 +1941,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     Z.benchTitle === '产品看板' && Z.an === '需求说明' && Z.checkTab === '排版问题' &&
     Z.rulesTabHint.includes('我的') && E.rulesTabHint.includes('Mine') &&
     T.homeTabAct('bench', 'mine', '') === 'top' &&
-    src.includes("mine: 'bench'") && src.includes("content: tab === 'bench' ? benchPanel") &&
+    src.includes("mine: 'bench'") && src.includes("tab === 'bench' ? benchPanel") &&
     src.includes("const tabs = [['ck', t('checkTab'), null, cnt(ckN)], ...(anOn ? [['an', t('an'), null, cnt(anCount)]] : [])]") &&
     !src.includes("if (tab === 'bench') return h(BenchPanel"))
   check('产品看板详情独立滚动，窄窗抽屉可关闭且不主动滚动列表',

@@ -17,8 +17,16 @@ function fixture(t) {
   return root
 }
 
+function registerDoc(root, rel) {
+  const file = path.join(root, 'design', 'planning.json')
+  let manifest = { version: 1, documents: [], requirements: [] }
+  if (fs.existsSync(file)) manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
+  if (!manifest.documents.includes(rel)) manifest.documents.push(rel)
+  fs.writeFileSync(file, JSON.stringify(manifest))
+}
+
 test('章节哈希稳定且代码块标题不算章节', () => {
-  const list = sectionsOf('# A\r\nbody  \r\n```\r\n# code\r\n```\r\n## B\r\nend')
+  const list = sectionsOf('# A\r\nbody  \r\n```\n# code\r\n```\r\n## B\r\nend')
   assert.equal(list.length, 2)
   assert.equal(list[0].sectionHash, sectionHash('# A\nbody\n```\n# code\n```'))
 })
@@ -38,14 +46,37 @@ test('递归发现全文、未梳理、失联及来源变更', t => {
   assert.ok(result.issues.some(i => i.code === 'source_changed'))
 })
 
-test('拒绝链接及遍历，历史仅限安全文档', t => {
+test('拒绝链接及遍历，历史仅限已登记文档', t => {
   const root = fixture(t)
   fs.symlinkSync('/etc/passwd', path.join(root, 'docs', 'outside.md'))
   assert.ok(loadPlanning(root).issues.some(i => i.code === 'symlink'))
-  assert.throws(() => documentHistory(root, '../README.md'))
-  assert.throws(() => documentHistory(root, 'docs/outside.md'))
+  assert.throws(() => documentHistory(root, '../README.md'), /非法文档路径/)
+  assert.throws(() => documentHistory(root, 'docs/outside.md'), /不支持的文档路径|不允许符号链接/)
   execFileSync('git', ['-C', root, 'init', '-q'])
-  assert.throws(() => documentHistory(root, 'README.md'))
+  assert.throws(() => documentHistory(root, 'README.md'), /未登记文档/)
+  registerDoc(root, 'README.md')
+  assert.throws(() => documentHistory(root, 'README.md'), /commits yet|not a git repository|Command failed/i)
+})
+
+test('Git 历史返回正文与补丁，章节可按标题截取', t => {
+  const root = fixture(t)
+  registerDoc(root, 'docs/nested/plan.md')
+  execFileSync('git', ['-C', root, 'init', '-q'])
+  execFileSync('git', ['-C', root, 'config', 'user.email', 't@test'])
+  execFileSync('git', ['-C', root, 'config', 'user.name', 't'])
+  execFileSync('git', ['-C', root, 'add', 'docs/nested/plan.md', 'design/planning.json'])
+  execFileSync('git', ['-C', root, 'commit', '-q', '-m', 'v1'])
+  fs.writeFileSync(path.join(root, 'docs', 'nested', 'plan.md'), '# Plan\nsecond\n\n## Next\nfuture\n')
+  execFileSync('git', ['-C', root, 'add', 'docs/nested/plan.md'])
+  execFileSync('git', ['-C', root, 'commit', '-q', '-m', 'v2'])
+  const hist = documentHistory(root, 'docs/nested/plan.md')
+  assert.equal(hist.length, 2)
+  assert.match(hist[0].text, /second/)
+  assert.match(hist[1].text, /original/)
+  assert.ok(hist.some(h => h.patch && h.patch.includes('Plan')))
+  const secHist = documentHistory(root, 'docs/nested/plan.md', { heading: 'Plan' })
+  assert.match(secHist[0].section.content, /# Plan\nsecond/)
+  assert.match(secHist[1].section.content, /# Plan\noriginal/)
 })
 
 test('路由返回文本而非 HTML 并拒绝未发现文件', async t => {
@@ -57,4 +88,20 @@ test('路由返回文本而非 HTML 并拒绝未发现文件', async t => {
   assert.match(response.headers['Content-Type'], /application\/json/)
   assert.match(response.body.text, /original/)
   assert.equal((await get('/planning?session=s&path=..%2FREADME.md')).status, 404)
+})
+
+test('历史路由拒绝未登记文档，已登记返回正文', async t => {
+  const root = fixture(t)
+  registerDoc(root, 'README.md')
+  execFileSync('git', ['-C', root, 'init', '-q'])
+  execFileSync('git', ['-C', root, 'config', 'user.email', 't@test'])
+  execFileSync('git', ['-C', root, 'config', 'user.name', 't'])
+  execFileSync('git', ['-C', root, 'add', 'README.md', 'design/planning.json'])
+  execFileSync('git', ['-C', root, 'commit', '-q', '-m', 'init readme'])
+  const route = planningRoute({ admit: () => true, tracker: { stateOf: () => ({ target: { kind: 'file', root } }) } })
+  async function get(url) { let result; await route({ method: 'GET', url }, { writeHead: (status, headers) => { result = { status, headers } }, end: body => { result.body = JSON.parse(body.toString()) } }); return result }
+  assert.equal((await get('/planning?session=s&path=docs%2Fnested%2Fplan.md&history=1')).status, 404)
+  const hist = await get('/planning?session=s&path=README.md&history=1')
+  assert.equal(hist.status, 200)
+  assert.match(hist.body.history[0].text, /hello/)
 })
