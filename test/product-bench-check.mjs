@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { stringifyYaml } from '../lib/product-bench/yaml-lite.js'
 import { loadSlices } from '../lib/product-bench/loader.js'
-import { checkIntent, checkForGeneration, constraintCycle } from '../lib/product-bench/check.js'
+import { checkIntent, checkForGeneration, benchCheckResponse, benchStatusLabel, constraintCycle } from '../lib/product-bench/check.js'
 import { boardOf } from '../lib/product-bench/board.js'
 import { sectionHash } from '../lib/product-planning/index.js'
 
@@ -131,6 +131,15 @@ const bench = { ...pack, root: tmp }
   const noManifest = checkIntent(bench, { screens: ['home'] })
   check('规划登记缺失须复核', noManifest.status === 'review' && noManifest.reviews.some((f) => f.code === 'manifest_missing'))
   fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
+}
+
+
+{
+  check('三态中文标签', benchStatusLabel('pass') === '检查通过' && benchStatusLabel('review') === '待复核' && benchStatusLabel('block') === '阻断')
+  const api = benchCheckResponse(bench, { screens: ['checkout'], bindings: ['form.phone'], files: ['css/site.css'], actions: ['发邮件'] })
+  check('bench 响应含 statusLabel 与 generation', api.statusLabel === '检查通过' && api.writable && api.generation.status === 'pass' && api.generation.writable)
+  const blockedApi = benchCheckResponse(bench, { actions: ['代买'] })
+  check('bench 阻断 generation 不可写', blockedApi.status === 'blocked' && blockedApi.statusLabel === '阻断' && !blockedApi.writable && blockedApi.generation.status === 'block')
 }
 
 {
