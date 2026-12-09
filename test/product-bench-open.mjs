@@ -46,6 +46,12 @@ execFileSync('git', ['-c', 'user.email=t@t.test', '-c', 'user.name=t', 'commit',
   check('未入图', !r.ok && r.reason === '未入图' && r.message.includes('未入图'))
 }
 
+{
+  const client = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  check('选中元素把绑定交给独立详情', client.includes("setCanvasSliceBind(payload.bind || '')") && client.includes('h(CanvasSliceDetail, { t, sid, binding: canvasSliceBind'))
+  check('详情展示原文、历史和未入图', client.includes("h('pre', { key: 'text' }, result.text || '')") && client.includes('result.history.slice(0, 8)') && client.includes("result.message || t('benchMiss')"))
+}
+
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
