@@ -6,6 +6,17 @@
  * 自动弹出只在这个会话正显示时生效；选中内容整理成的文字格式对。
  */
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
+import { JSDOM } from 'jsdom'
+
+const planningRequire = createRequire(import.meta.url)
+{
+  const dom = new JSDOM('')
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  planningRequire('../lib/planning-markdown-bundle.cjs')
+}
+
 import { versionAction } from '../lib/edits.js'
 import { readDropFolder } from '../lib/drop-folder.js'
 import { STYLE_PROPS as STYLE_PROPS_CORE } from '../lib/core.js'
@@ -297,13 +308,23 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   check('英文我的页签：Designs / Favorites / Guidelines', (findEl(mineEn, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []).map(text).join(',') === 'Planning,Product board,Designs,Favorites,Guidelines')
 }
 {
-  const { planningSectionLabel, planningIssueLabel, planningCatalogAlert, planningSectionNavLabel, planningDocBody, planningHistorySnippet } = mod._test
+  const { planningSectionLabel, planningIssueLabel, planningCatalogAlert, planningSectionNavLabel, planningDocBody, planningHistorySnippet, planningRenderMarkdown, planningHtmlForDoc, planningHtmlForHistory } = mod._test
   check('规划：无标题节显示占位', planningSectionLabel('') === '（无标题节）' && planningSectionLabel('总则') === '总则')
   check('规划：读取根因区分未绑仓库', planningCatalogAlert({ ok: false, issues: [{ code: 'root_missing' }] }).includes('design/slices'))
   check('规划：重复标题目录带行号', planningSectionNavLabel([{ heading: 'A', line: 1 }, { heading: 'A', line: 9 }], { heading: 'A', line: 9 }) === 'A · 第 9 行')
   check('规划：历史优先正文再补丁', planningHistorySnippet({ text: '全文' }) === '全文' && planningHistorySnippet({ patch: 'diff' }) === 'diff')
   check('规划：章节 API 返回 section', planningDocBody({ section: { content: '# x' } }, 'x') === '# x')
   check('规划：来源变更标签', planningIssueLabel('source_changed') === '来源变更')
+  {
+    const html = planningRenderMarkdown('# Title\n\n**b** and `c`\n\n|a|b|\n|-|-|\n|1|2|\n\n<script>alert(1)</script>')
+    check('规划：Markdown 渲染标题/表格且剥离 script', html.includes('<h1>') && html.includes('<strong>b</strong>') && html.includes('<table>') && !html.includes('<script'))
+    const docHtml = planningHtmlForDoc({ text: '## 节\n\n段落' }, '')
+    check('规划：正文 HTML 不是源码 pre', docHtml.includes('<h2>') && !docHtml.startsWith('##'))
+    const hist = planningHtmlForHistory({ text: '# 历史' })
+    check('规划：历史正文渲染', hist.includes('<h1>'))
+    const patchOnly = planningHtmlForHistory({ patch: '+added' })
+    check('规划：仅补丁时仍走原文展示', patchOnly === '')
+  }
 }
 
 // 回到顶部、点当前页签回顶、二级栏吸顶
