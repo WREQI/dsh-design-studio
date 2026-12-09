@@ -9,6 +9,7 @@ import { stringifyYaml } from '../lib/product-bench/yaml-lite.js'
 import { loadSlices } from '../lib/product-bench/loader.js'
 import { checkIntent, constraintCycle } from '../lib/product-bench/check.js'
 import { boardOf } from '../lib/product-bench/board.js'
+import { sectionHash } from '../lib/product-planning/index.js'
 
 let pass = 0
 let fail = 0
@@ -48,6 +49,7 @@ fs.writeFileSync(path.join(tmp, 'design', 'bindings.json'), JSON.stringify({
   'nav.home': 'feat.home',
 }))
 fs.writeFileSync(path.join(tmp, 'design', 'protect.txt'), 'js/core/\njs/robots/\n')
+fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
 
 const pack = loadSlices(tmp)
 const bench = { ...pack, root: tmp }
@@ -55,6 +57,25 @@ const bench = { ...pack, root: tmp }
 {
   const r = checkIntent(bench, { screens: ['home'], bindings: ['form.submit'], files: ['css/site.css'], actions: ['发邮件'] })
   check('四条全过', r.ok, (r.failures || []).map((f) => f.message).join(';'))
+}
+
+{
+  fs.writeFileSync(path.join(tmp, 'README.md'), '# 新章节\n未梳理\n')
+  const r = checkIntent(bench, { screens: ['home'] })
+  check('无关未梳理章节不影响当前范围', r.status === 'pass' && !r.reviews.some(f => f.code === 'section_unreviewed'))
+  const requirement = { id: 'req.home', source: { path: 'README.md', heading: '新章节', sectionHash: sectionHash('# 新章节\n旧内容') }, classification: 'rule', sliceIds: ['feat.home'], reason: '', phase: '一期' }
+  fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [requirement] }))
+  const changed = checkIntent(bench, { screens: ['home'] })
+  check('相关来源变更待复核', changed.status === 'review' && changed.reviews.some(f => f.code === 'source_changed'))
+  const unrelated = checkIntent(bench, { screens: ['checkout'] })
+  check('无关来源变更不影响当前范围', unrelated.status === 'pass')
+  requirement.classification = 'deferred'
+  requirement.source.sectionHash = sectionHash('# 新章节\n未梳理\n')
+  fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [requirement] }))
+  check('相关后续阶段待复核', checkIntent(bench, { screens: ['home'] }).reviews.some(f => f.code === 'deferred_requirement'))
+  check('硬失败优先阻断', checkIntent(bench, { screens: ['home'], actions: ['代买'] }).status === 'blocked')
+  fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
+  fs.unlinkSync(path.join(tmp, 'README.md'))
 }
 
 {

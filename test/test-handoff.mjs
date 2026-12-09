@@ -690,6 +690,7 @@ fs.writeFileSync(path.join(design, 'menu.html'), PAGE('菜单', '<header class="
     fs.writeFileSync(path.join(sliceDir, 'index.yaml'), 'id: feat.index\nkind: product\ntitle: index\nscreen: index\n')
     fs.writeFileSync(path.join(sliceDir, 'detail.yaml'), 'id: feat.detail\nkind: product\ntitle: detail\nscreen: detail\n')
     fs.writeFileSync(path.join(tmp, 'design', 'protect.txt'), 'js/core/\n')
+    fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
     const denied = await handoffTool.execute({ ...plan, screens: [key(61)], files: ['js/core/kit.js'], actions: ['代买'] }, exec)
     check('交接工具：保护文件和禁边同时拦截', denied.text.includes('保护清单拦住') && denied.text.includes('踩到禁边') && denied.text.includes('未生成交接包'), denied.text)
     const incomplete = await handoffTool.execute({ dest: tmp, screens: [key(61)] }, exec)
