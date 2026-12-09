@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { stringifyYaml } from '../lib/product-bench/yaml-lite.js'
 import { loadSlices } from '../lib/product-bench/loader.js'
-import { checkIntent, constraintCycle } from '../lib/product-bench/check.js'
+import { checkIntent, checkForGeneration, constraintCycle } from '../lib/product-bench/check.js'
 import { boardOf } from '../lib/product-bench/board.js'
 import { sectionHash } from '../lib/product-planning/index.js'
 
@@ -69,6 +69,15 @@ const bench = { ...pack, root: tmp }
   check('相关来源变更待复核', changed.status === 'review' && changed.reviews.some(f => f.code === 'source_changed'))
   const unrelated = checkIntent(bench, { screens: ['checkout'] })
   check('无关来源变更不影响当前范围', unrelated.status === 'pass')
+  const bindScope = checkIntent(bench, { bindings: ['nav.home'] })
+  check('绑定范围来源变更待复核', bindScope.status === 'review' && bindScope.reviews.some((f) => f.code === 'source_changed'))
+  check('无关绑定不受来源变更影响', checkIntent(bench, { bindings: ['form.phone'] }).status === 'pass')
+  const genPass = checkForGeneration(bench, { screens: ['checkout'], bindings: ['form.phone'], files: ['css/site.css'], actions: ['发邮件'] })
+  check('生成契约 pass 可写', genPass.status === 'pass' && genPass.writable && genPass.ok)
+  const genReview = checkForGeneration(bench, { screens: ['home'] })
+  check('生成契约 review 不可写', genReview.status === 'review' && !genReview.writable && !genReview.ok)
+  const genBlock = checkForGeneration(bench, { screens: ['home'], actions: ['代买'] })
+  check('生成契约 block 不可写', genBlock.status === 'block' && !genBlock.writable && !genBlock.ok)
   requirement.classification = 'deferred'
   requirement.source.sectionHash = sectionHash('# 新章节\n未梳理\n')
   fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [requirement] }))

@@ -693,6 +693,16 @@ fs.writeFileSync(path.join(design, 'menu.html'), PAGE('菜单', '<header class="
     fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
     const denied = await handoffTool.execute({ ...plan, screens: [key(61)], files: ['js/core/kit.js'], actions: ['代买'] }, exec)
     check('交接工具：保护文件和禁边同时拦截', denied.text.includes('保护清单拦住') && denied.text.includes('踩到禁边') && denied.text.includes('未生成交接包'), denied.text)
+    fs.writeFileSync(path.join(tmp, 'README.md'), '# 规划变更\n正文\n')
+    const req61 = {
+      id: 'req.screen-061', classification: 'rule', phase: '一期', reason: '', sliceIds: ['feat.screen-61'],
+      source: { path: 'README.md', heading: '规划变更', sectionHash: 'deadbeef' },
+    }
+    fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [req61] }))
+    const reviewGate = await handoffTool.execute({ ...plan, screens: [key(61)] }, exec)
+    check('交接工具：规划待复核时停止且未生成交接包', reviewGate.text.includes('规划需复核') && reviewGate.text.includes('未生成交接包'), reviewGate.text)
+    fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
+    try { fs.unlinkSync(path.join(tmp, 'README.md')) } catch { /* */ }
     const incomplete = await handoffTool.execute({ dest: tmp, screens: [key(61)] }, exec)
     check('交接工具：未声明写入计划时停止', incomplete.text.includes('请先列出转代码计划'), incomplete.text)
     const result = await handoffTool.execute({ ...plan, screens: [key(61)] }, exec)
