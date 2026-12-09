@@ -42,6 +42,17 @@ assets/models/
 check('前缀匹配 data/catalog.json', matchProtect('data/catalog.json', ['data/catalog.json']) === 'data/catalog.json')
 check('目录前缀 assets/models/foo.glb', matchProtect('assets/models/foo.glb', ['assets/models/']))
 check('默认模式含 js/robots/', DEFAULT_PATTERNS.includes('js/robots/'))
+{
+  const protect = loadProtect(tmp)
+  const traversal = assertWritable(tmp, ['js/../data/catalog.json', '../outside.js'], protect)
+  check('规范化路径后仍拦住受保护文件', traversal.failures.some((f) => f.file === 'data/catalog.json'))
+  check('目录外路径明确拒绝', traversal.failures.some((f) => f.file === '../outside.js' && f.message.includes('不在产品目录内')))
+  fs.symlinkSync(os.tmpdir(), path.join(tmp, 'link'))
+  const symlink = assertWritable(tmp, ['link/business.js'], protect)
+  check('符号链接路径明确拒绝', !symlink.ok && symlink.failures[0].message.includes('符号链接'))
+  const unreadable = assertWritable(tmp, ['css/site.css'], { ok: false, errors: ['读取失败'], patterns: [] })
+  check('保护清单读取失败时禁止通过', !unreadable.ok && unreadable.failures[0].message.includes('读取失败'))
+}
 
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log(`\n${pass} passed, ${fail} failed`)
