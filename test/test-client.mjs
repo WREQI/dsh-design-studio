@@ -292,9 +292,9 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   const tabs = findEl(mine, (el) => el.props?.className?.includes('ddp-mineseg'))
   const buttons = tabs?.children.flat() || []
   buttons.find((button) => text(button) === '设计规范')?.props.onClick()
-  check('作品加载时也能从我的进入设计规范，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '设计,收藏,设计规范' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
+  check('作品加载时也能从我的进入设计规范，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '产品看板,设计,收藏,设计规范' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
   const mineEn = mod._test.LibraryView({ t: mod._test.makeT({ locale: { bind: () => (key) => mod._test.EN[key] } }), tab: 'works', setTab: () => {} })
-  check('英文我的页签：Designs / Favorites / Guidelines', (findEl(mineEn, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []).map(text).join(',') === 'Designs,Favorites,Guidelines')
+  check('英文我的页签：Designs / Favorites / Guidelines', (findEl(mineEn, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []).map(text).join(',') === 'Product board,Designs,Favorites,Guidelines')
 }
 // 回到顶部、点当前页签回顶、二级栏吸顶
 {
@@ -1927,13 +1927,13 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     Z.lookRules === '规矩与组件' && Z.mkInstall === '装进我的规范' && Z.sysApply === '应用这套规范' && Z.mkInstalled.includes('我的设计规范') &&
     E.lookBrand === 'Guidelines' && E.mkTypeSys === 'Design guidelines' && E.mkInstall === 'Add to my guidelines' && E.lookRules === 'Rules & components' && E.sysApply === 'Apply guidelines')
   check('设计规范和规矩与组件不撞名，状态里看技能也不叫设计规范', Z.lookBrand !== Z.lookRules && E.lookBrand !== E.lookRules && !Z.stSkill.includes('设计规范'))
-  check('产品看板在检查面板、排在需求说明后面，不在规矩与组件里',
+  check('产品看板位于我的整页，检查面板保留排版问题和需求说明',
     Z.benchTitle === '产品看板' && Z.an === '需求说明' && Z.checkTab === '排版问题' &&
-    Z.lookRules === '规矩与组件' && Z.rulesTabHint.includes('检查') && Z.rulesTabHint.includes('需求说明') && !Z.rulesTabHint.includes('右边是产品看板') &&
-    E.benchTitle === 'Product board' && E.an === 'Notes' && E.checkTab === 'Layout' &&
-    E.lookRules === 'Rules & components' && /Check/.test(E.rulesTabHint) && /Notes/.test(E.rulesTabHint) &&
-    Z.benchEmptyTip.includes('需求说明') && E.benchEmptyTip.includes('Notes') &&
-    Z.benchAll === '全部' && E.benchAll === 'All' && Z.benchAccept === '做成什么样' && E.benchYamlShow === 'Show source')
+    Z.rulesTabHint.includes('我的') && E.rulesTabHint.includes('Mine') &&
+    T.homeTabAct('bench', 'mine', '') === 'top' &&
+    src.includes("mine: 'bench'") && src.includes("content: tab === 'bench' ? benchPanel") &&
+    src.includes("const tabs = [['ck', t('checkTab'), null, cnt(ckN)], ...(anOn ? [['an', t('an'), null, cnt(anCount)]] : [])]") &&
+    !src.includes("if (tab === 'bench') return h(BenchPanel"))
   check('检查面板窄窗限高且看板可滚动',
     /\.ddp \.dd-sheet\[data-sheet=check\]\{max-height:min\(calc\(100% - var\(--above\) - 52px\),64%\)\}/.test(T.STYLE) &&
     /\.ddp \.dd-sheet \.ddp-tokens\{position:static/.test(T.STYLE) &&
