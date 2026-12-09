@@ -681,14 +681,27 @@ fs.writeFileSync(path.join(design, 'menu.html'), PAGE('菜单', '<header class="
     const compared = await compareTool.execute({ screen: 'screen-061', url: '5173', size: '390x844' }, exec)
     check('比对工具：指定画布上没有的第 61 屏，确实打开这一屏的预览地址', urls[0] === origin + '/' + key(61) && compared.text.includes('浏览器替身结束比对'))
     studio.browser = null
-    const result = await handoffTool.execute({ screens: [key(61)] }, exec)
+    const plan = { dest: tmp, bindings: [], files: ['src/page.js'], actions: [] }
+    const absent = await handoffTool.execute({ ...plan, screens: [key(61)] }, exec)
+    check('交接工具：没有产品规则图时停止', absent.text.includes('先入图') && absent.text.includes('未生成交接包'), absent.text)
+    const sliceDir = path.join(tmp, 'design', 'slices', 'product')
+    fs.mkdirSync(sliceDir, { recursive: true })
+    for (let n = 1; n <= 200; n++) fs.writeFileSync(path.join(sliceDir, `${n}.yaml`), `id: feat.screen-${n}\nkind: product\ntitle: screen ${n}\nscreen: screen-${String(n).padStart(3, '0')}\nforbid:\n  - 代买\n`)
+    fs.writeFileSync(path.join(sliceDir, 'index.yaml'), 'id: feat.index\nkind: product\ntitle: index\nscreen: index\n')
+    fs.writeFileSync(path.join(sliceDir, 'detail.yaml'), 'id: feat.detail\nkind: product\ntitle: detail\nscreen: detail\n')
+    fs.writeFileSync(path.join(tmp, 'design', 'protect.txt'), 'js/core/\n')
+    const denied = await handoffTool.execute({ ...plan, screens: [key(61)], files: ['js/core/kit.js'], actions: ['代买'] }, exec)
+    check('交接工具：保护文件和禁边同时拦截', denied.text.includes('保护清单拦住') && denied.text.includes('踩到禁边') && denied.text.includes('未生成交接包'), denied.text)
+    const incomplete = await handoffTool.execute({ dest: tmp, screens: [key(61)] }, exec)
+    check('交接工具：未声明写入计划时停止', incomplete.text.includes('请先列出转代码计划'), incomplete.text)
+    const result = await handoffTool.execute({ ...plan, screens: [key(61)] }, exec)
     // 一张都没截成（没浏览器）：不让模型反复调下一批空跑，说先照 HANDOFF.md 写、截图以后补
     check('交接工具：无浏览器也能指定第 61 屏，只回摘要和路径，不叫模型空跑下一批', result.text.includes(key(61))
       && result.text.includes(second.file) && !result.text.includes('handoff_design batch=') && result.text.includes('截图以后再补') && !result.images
       && result.text.includes('Chrome / Edge') && !result.text.includes('## 屏幕和路由'), result.text)
     check('重新指定第 61 屏补说明，未覆盖之前的图片', jpg('screen-001-1.jpg') === a && jpg('screen-013-1.jpg').endsWith(key(13)))
     for (let n = 62; n <= 200; n++) fs.writeFileSync(path.join(root, key(n)), `<title>第 ${n} 屏</title>`)
-    const last = await handoffTool.execute({ batch: 17 }, exec)
+    const last = await handoffTool.execute({ ...plan, batch: 17 }, exec)
     check('交接工具：第 17 批包含第 200 屏，清单没有因画布或批量大小截断', last.text.includes(key(200))
       && tableRows(fs.readFileSync(second.file, 'utf8')).length === 200)
     const smallRoot = path.join(tmp, 'two-screens')
@@ -704,7 +717,7 @@ fs.writeFileSync(path.join(design, 'menu.html'), PAGE('菜单', '<header class="
       },
     }
     snapshot.pageSettings = { devices: ['390x844','884x1104','820x1180'] }
-    const small = await handoffTool.execute({}, exec)
+    const small = await handoffTool.execute(plan, exec)
     const smallDoc = path.join(smallRoot, 'handoff', 'HANDOFF.md')
     check('交接包列出用户选择的全部 CSS 视口', fs.readFileSync(smallDoc,'utf8').includes('390x844、884x1104、820x1180'))
     check('交接工具：12 屏以内也只回本批摘要、失败项和路径', small.text.includes('新增或更新 1 张截图')
