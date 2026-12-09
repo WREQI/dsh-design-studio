@@ -1969,13 +1969,16 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     Z.lookRules === '规矩与组件' && Z.mkInstall === '装进我的规范' && Z.sysApply === '应用这套规范' && Z.mkInstalled.includes('我的设计规范') &&
     E.lookBrand === 'Guidelines' && E.mkTypeSys === 'Design guidelines' && E.mkInstall === 'Add to my guidelines' && E.lookRules === 'Rules & components' && E.sysApply === 'Apply guidelines')
   check('设计规范和规矩与组件不撞名，状态里看技能也不叫设计规范', Z.lookBrand !== Z.lookRules && E.lookBrand !== E.lookRules && !Z.stSkill.includes('设计规范'))
-  check('产品看板位于我的整页，检查面板保留排版问题和需求说明',
-    Z.benchTitle === '产品看板' && Z.an === '需求说明' && Z.checkTab === '排版问题' &&
+  check('产品看板位于我的整页，检查面板保留排版问题、规划检查与需求说明',
+    Z.benchTitle === '产品看板' && Z.an === '需求说明' && Z.checkTab === '排版问题' && Z.genTab === '规划检查' &&
+    Z.genPass === '检查通过' && !Z.genPass.includes('验收') && Z.genPassNote.includes('不代表功能已验收') &&
     Z.rulesTabHint.includes('我的') && E.rulesTabHint.includes('Mine') &&
     T.homeTabAct('bench', 'mine', '') === 'top' &&
     src.includes("mine: 'bench'") && src.includes("tab === 'bench' ? benchPanel") &&
-    src.includes("const tabs = [['ck', t('checkTab'), null, cnt(ckN)], ...(anOn ? [['an', t('an'), null, cnt(anCount)]] : [])]") &&
-    !src.includes("if (tab === 'bench') return h(BenchPanel"))
+    src.includes("['gate', t('genTab')") && src.includes("post('bench'") && src.includes("post('vuegen'") &&
+    src.includes("t('genCheckFirst')") && !src.includes("if (tab === 'bench') return h(BenchPanel"))
+  check('三态汇总不倾倒 id', T.summarizeGenIssues([{ code: 'forbidden', message: '踩到禁边' }, { code: 'forbidden', message: '另一条' }, { code: 'deferred_requirement', message: '后续阶段' }]).length === 2 &&
+    T.benchScreenKey('home.html') === 'home')
   check('产品看板详情独立滚动，窄窗抽屉可关闭且不主动滚动列表',
     /\.dd-bwork\{display:grid;grid-template-columns:minmax\(0,1fr\) 350px/.test(T.STYLE) &&
     /\.dd-bcols\{[^}]*overflow:auto/.test(T.STYLE) && /\.dd-bench \.dd-bopen\{overflow:auto/.test(T.STYLE) &&
