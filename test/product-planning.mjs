@@ -69,6 +69,18 @@ test('目录路由带 classification 汇总与文档 counts', async t => {
   const doc = list.body.documents.find(d => d.path === p)
   assert.deepEqual(doc.counts, { total: 2, unreviewed: 0, rule: 1, reference: 0, deferred: 1 })
   assert.equal(requirementClassificationCounts(reqs).total, 4)
+  const slim = list.body.requirements.find(r => r.id === 'R-rule')
+  assert.equal(slim.classification, 'rule')
+  assert.deepEqual(slim.sliceIds, [])
+  assert.equal(slim.source.path, p)
+  assert.equal(slim.source.heading, section.heading)
+  assert.equal(slim.source.line, section.line)
+  assert.equal(slim.reason, undefined)
+  assert.equal(slim.phase, undefined)
+  assert.ok(list.body.issues.every(i => !('sliceId' in i)))
+  const docFull = await get('/planning?session=s&path=' + encodeURIComponent(p))
+  assert.equal(docFull.body.requirements[0].reason, '')
+  assert.equal(docFull.body.requirements[0].phase, '1')
 })
 
 test('章节哈希稳定且代码块标题不算章节', () => {
