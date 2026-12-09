@@ -1934,6 +1934,12 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     src.includes("mine: 'bench'") && src.includes("content: tab === 'bench' ? benchPanel") &&
     src.includes("const tabs = [['ck', t('checkTab'), null, cnt(ckN)], ...(anOn ? [['an', t('an'), null, cnt(anCount)]] : [])]") &&
     !src.includes("if (tab === 'bench') return h(BenchPanel"))
+  check('产品看板详情独立滚动，窄窗抽屉可关闭且不主动滚动列表',
+    /\.dd-bwork\{display:grid;grid-template-columns:minmax\(0,1fr\) 350px/.test(T.STYLE) &&
+    /\.dd-bcols\{[^}]*overflow:auto/.test(T.STYLE) && /\.dd-bench \.dd-bopen\{overflow:auto/.test(T.STYLE) &&
+    /@media \(max-width:900px\)\{\.ddp \.dd-bench \.dd-bwork/.test(T.STYLE) &&
+    src.includes("className: 'dd-bopen' + (open ? ' is-open' : '')") && src.includes("onClick: () => setOpen(null), 'aria-label': t('close')") &&
+    !src.slice(src.indexOf('function BenchPanel('), src.indexOf('function RulesPanel(')).includes('scrollIntoView'))
   check('检查面板窄窗限高且看板可滚动',
     /\.ddp \.dd-sheet\[data-sheet=check\]\{max-height:min\(calc\(100% - var\(--above\) - 52px\),64%\)\}/.test(T.STYLE) &&
     /\.ddp \.dd-sheet \.ddp-tokens\{position:static/.test(T.STYLE) &&
