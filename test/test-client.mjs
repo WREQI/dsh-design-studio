@@ -1979,6 +1979,14 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     src.includes("t('genCheckFirst')") && !src.includes("if (tab === 'bench') return h(BenchPanel"))
   check('三态汇总不倾倒 id', T.summarizeGenIssues([{ code: 'forbidden', message: '踩到禁边' }, { code: 'forbidden', message: '另一条' }, { code: 'deferred_requirement', message: '后续阶段' }]).length === 2 &&
     T.benchScreenKey('home.html') === 'home')
+  check('转代码写盘取自设计 bundle 而非占位', !src.includes('await-design-handoff') &&
+    src.includes('genBundleQuery') && src.includes('vueMarkupFromScreens') && src.includes('genBindingsForScope'))
+  const sampleHtml = '<div class="stage-fit" data-slot="main"><button data-mock-set="open">Go</button></div><script>const x = 1</script>'
+  check('设计 markup 提取 template/logic 与规划绑定', T.vueTemplateFromDesignHtml(sampleHtml).includes('data-mock-set') &&
+    T.vueLogicFromDesignHtml(sampleHtml).includes('const x = 1') &&
+    T.genBindingsForScope([{ screen: 'home', bindings: ['go'] }], ['home']).join() === 'go' &&
+    T.genActionsFromDesignHtml(sampleHtml).join() === 'open' &&
+    T.genDestRejected('/design', '/design/out') === 'design')
   check('产品看板详情独立滚动，窄窗抽屉可关闭且不主动滚动列表',
     /\.dd-bwork\{display:grid;grid-template-columns:minmax\(0,1fr\) 350px/.test(T.STYLE) &&
     /\.dd-bcols\{[^}]*overflow:auto/.test(T.STYLE) && /\.dd-bench \.dd-bopen\{overflow:auto/.test(T.STYLE) &&
