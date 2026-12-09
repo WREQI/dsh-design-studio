@@ -1934,10 +1934,15 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     E.lookRules === 'Rules & components' && /Check/.test(E.rulesTabHint) && /Notes/.test(E.rulesTabHint) &&
     Z.benchEmptyTip.includes('需求说明') && E.benchEmptyTip.includes('Notes') &&
     Z.benchAll === '全部' && E.benchAll === 'All' && Z.benchAccept === '做成什么样' && E.benchYamlShow === 'Show source')
-  check('检查面板抽屉在窄窗也够高，看板不被旧 tokens 绝对定位裁掉',
-    /\.ddp \.dd-sheet\[data-sheet=check\]\{height:min\(calc\(100% - var\(--above\) - 24px\),92%\)/.test(T.STYLE) &&
+  check('检查面板窄窗限高且看板可滚动',
+    /\.ddp \.dd-sheet\[data-sheet=check\]\{max-height:min\(calc\(100% - var\(--above\) - 52px\),64%\)\}/.test(T.STYLE) &&
     /\.ddp \.dd-sheet \.ddp-tokens\{position:static/.test(T.STYLE) &&
     /\.ddp \.dd-sheet \.dd-in>\*>\.bd\.dd-bens\{min-height:220px/.test(T.STYLE))
+  check('体检只发送到已就绪且仍挂载的帧，失败重取接口并重试，回包绑定来源帧',
+    src.includes("if (!api || !api.ready()) throw new Error('not loaded')") &&
+    src.includes("!life.current.readied.has(curRef.current)") && src.includes('!f.isConnected || !f.contentWindow') &&
+    src.includes("if (!postTo(curRef.current, { type: 'check'") && src.includes('c.frame === id') &&
+    src.includes("e.message !== 'timeout' && e.message !== 'not loaded'") && src.includes("frame?.hasAttribute('srcdoc') ? 'null'"))
   const PROTO = new Set(['sysExtractText', 'sysNewText', 'sysApplyText', 'styleAutoOld']) // 发给模型的协议文字：旧聊天记录、技能都认，原样留着
   const left = Object.keys(Z).filter((k) => typeof Z[k] === 'string' && !PROTO.has(k) && /设计系统/.test(Z[k]))
   const leftEn = Object.keys(E).filter((k) => typeof E[k] === 'string' && !PROTO.has(k) && /design system|brand system/i.test(E[k]))
