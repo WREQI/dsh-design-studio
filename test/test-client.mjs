@@ -1981,6 +1981,13 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     T.benchScreenKey('home.html') === 'home')
   check('转代码写盘取自设计 bundle 而非占位', !src.includes('await-design-handoff') &&
     src.includes('genBundleQuery') && src.includes('vueMarkupFromScreens') && src.includes('genBindingsForScope'))
+  check('vuegen 不因面板默认 React 阻断，用户点过非 Vue 仍拒绝',
+    !T.vueGenFwBlocked('react', false) && T.vueGenFwBlocked('react', true) &&
+    !T.vueGenFwBlocked('vue', true) && !T.vueGenFwBlocked('same', false) &&
+    T.vueGenFwBlocked('flutter', false) && T.vueGenFwBlocked('weapp', true) &&
+    T.vueGenFwBlocked('lvgl', false) && T.vueGenFwBlocked('next', true) &&
+    src.includes('vueGenFwBlocked') && src.includes('fwHand: live.current.hand') &&
+    !/if \(fw && fw !== 'vue' && fw !== 'same'\)/.test(src))
   const sampleHtml = '<div class="stage-fit" data-slot="main"><button data-mock-set="open">Go</button></div><script>const x = 1</script>'
   check('设计 markup 提取 template/logic 与规划绑定', T.vueTemplateFromDesignHtml(sampleHtml).includes('data-mock-set') &&
     T.vueLogicFromDesignHtml(sampleHtml).includes('const x = 1') &&
