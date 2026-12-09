@@ -4,15 +4,22 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { planVueGeneration, checkVueGeneration, applyVueGeneration } from '../lib/vue-generation.js'
-import { checkIntent } from '../lib/product-bench/check.js'
+import { checkForGeneration } from '../lib/product-bench/check.js'
 import { loadBench } from '../lib/product-bench/loader.js'
+import { stringifyYaml } from '../lib/product-bench/yaml-lite.js'
+import { sectionHash } from '../lib/product-planning/index.js'
 
 function setup(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vue-generation-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  fs.mkdirSync(path.join(root, 'design', 'slices'), { recursive: true })
+  fs.mkdirSync(path.join(root, 'design', 'slices', 'product'), { recursive: true })
   fs.mkdirSync(path.join(root, 'src', 'page'), { recursive: true })
   fs.writeFileSync(path.join(root, 'README.md'), '# plan\noriginal')
+  fs.writeFileSync(path.join(root, 'design', 'slices', 'product', 'feat.home.yaml'), stringifyYaml({
+    id: 'feat.home', kind: 'product', title: '首页', screen: 'home', bindings: ['go'], status: 'done',
+  }))
+  fs.writeFileSync(path.join(root, 'design', 'bindings.json'), JSON.stringify({ go: 'feat.home' }))
+  fs.writeFileSync(path.join(root, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
   return root
 }
 
@@ -20,6 +27,15 @@ const options = { template: '<div>hello</div>', logic: 'export {}\n', screens: [
 const plan = root => planVueGeneration(root, 'src/page', options)
 
 const pass = ({ baseline }) => ({ status: 'pass', ok: true, baseline, failures: [], reviews: [] })
+
+function generationGate(bench) {
+  return args => checkForGeneration(bench, {
+    screens: args.screens,
+    bindings: args.bindings,
+    files: args.files,
+    actions: args.actions,
+  })
+}
 
 test('生成 index.vue + index.ts 且界面引用逻辑', async t => {
   const root = setup(t), p = plan(root)
@@ -41,7 +57,6 @@ test('向检查器提供生成器自算路径与完整上下文', async t => {
   })
   assert.equal(result.status, 'pass')
   assert.equal(result.ok, true)
-  assert.ok(result.planningIssues.some(i => i.code === 'manifest_missing'))
 })
 
 test('已有业务 index.ts 拒绝覆盖且无 vue 残留', async t => {
@@ -52,19 +67,54 @@ test('已有业务 index.ts 拒绝覆盖且无 vue 残留', async t => {
   assert.equal(fs.existsSync(path.join(root, 'src/page/index.vue')), false)
 })
 
-test('protect 命中经三态 blocked 不写', async t => {
+test('protect 命中经 main checkForGeneration block 不写', async t => {
   const root = setup(t)
   fs.mkdirSync(path.join(root, 'js', 'core', 'page'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'design', 'protect.txt'), 'js/core/\n')
   const p = planVueGeneration(root, 'js/core/page', { ...options, screens: ['home'], bindings: [], actions: [] })
   const bench = loadBench(root)
-  const gate = args => checkIntent(bench, { screens: args.screens, bindings: args.bindings, files: args.files, actions: args.actions })
-  await assert.rejects(applyVueGeneration(p, gate), err => {
+  await assert.rejects(applyVueGeneration(p, generationGate(bench)), err => {
     assert.equal(err.code, 'CHECK_BLOCKED')
     assert.equal(err.check.status, 'blocked')
     assert.ok(err.check.failures.some(f => f.code === 'protected'))
     return true
   })
   assert.equal(fs.existsSync(path.join(root, 'js/core/page/index.vue')), false)
+})
+
+test('main checkForGeneration pass 可写、review/block 不可写', async t => {
+  const root = setup(t)
+  const bench = loadBench(root)
+  const gate = generationGate(bench)
+  const gen = checkForGeneration(bench, { screens: ['home'], bindings: ['go'], files: ['src/page/index.vue', 'src/page/index.ts'], actions: ['open'] })
+  assert.equal(gen.status, 'pass')
+  assert.equal(gen.writable, true)
+  const { written, check } = await applyVueGeneration(plan(root), gate)
+  assert.deepEqual(written, ['src/page/index.vue', 'src/page/index.ts'])
+  assert.equal(check.status, 'pass')
+  fs.writeFileSync(path.join(root, 'design', 'slices', 'product', 'feat.home.yaml'), stringifyYaml({
+    id: 'feat.home', kind: 'product', title: '首页', screen: 'home', bindings: ['go'], status: 'done', forbid: ['代买'],
+  }))
+  const blocked = checkForGeneration(loadBench(root), { screens: ['home'], bindings: ['go'], files: ['src/page/index.vue'], actions: ['代买'] })
+  assert.equal(blocked.status, 'block')
+  assert.equal(blocked.writable, false)
+  fs.writeFileSync(path.join(root, 'README.md'), '# plan\nchanged\n')
+  fs.writeFileSync(path.join(root, 'design', 'planning.json'), JSON.stringify({
+    version: 1,
+    documents: [],
+    requirements: [{
+      id: 'req.home',
+      source: { path: 'README.md', heading: 'plan', sectionHash: sectionHash('# plan\noriginal') },
+      classification: 'rule',
+      sliceIds: ['feat.home'],
+      reason: '',
+      phase: '一期',
+    }],
+  }))
+  const reviewP = plan(root)
+  const review = await checkVueGeneration(reviewP, gate)
+  assert.equal(review.status, 'review')
+  await assert.rejects(applyVueGeneration(reviewP, gate), err => err.code === 'CHECK_REVIEW')
 })
 
 test('检查后规划或计划变化均拒绝写入', async t => {
