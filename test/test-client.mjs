@@ -292,9 +292,9 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   const tabs = findEl(mine, (el) => el.props?.className?.includes('ddp-mineseg'))
   const buttons = tabs?.children.flat() || []
   buttons.find((button) => text(button) === '设计规范')?.props.onClick()
-  check('作品加载时也能从我的进入设计规范，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '产品看板,设计,收藏,设计规范' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
+  check('作品加载时也能从我的进入设计规范，收藏和外壳入口同时可见', opened === 'brand' && buttons.map(text).join(',') === '规划,产品看板,设计,收藏,设计规范' && !!findEl(mine, el => el.props?.className?.includes('dd-mine-more')))
   const mineEn = mod._test.LibraryView({ t: mod._test.makeT({ locale: { bind: () => (key) => mod._test.EN[key] } }), tab: 'works', setTab: () => {} })
-  check('英文我的页签：Designs / Favorites / Guidelines', (findEl(mineEn, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []).map(text).join(',') === 'Product board,Designs,Favorites,Guidelines')
+  check('英文我的页签：Designs / Favorites / Guidelines', (findEl(mineEn, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []).map(text).join(',') === 'Planning,Product board,Designs,Favorites,Guidelines')
 }
 // 回到顶部、点当前页签回顶、二级栏吸顶
 {
@@ -1931,7 +1931,7 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     Z.benchTitle === '产品看板' && Z.an === '需求说明' && Z.checkTab === '排版问题' &&
     Z.rulesTabHint.includes('我的') && E.rulesTabHint.includes('Mine') &&
     T.homeTabAct('bench', 'mine', '') === 'top' &&
-    src.includes("mine: 'bench'") && src.includes("content: tab === 'bench' ? benchPanel") &&
+    src.includes("mine: 'bench'") && src.includes("tab === 'bench' ? benchPanel") &&
     src.includes("const tabs = [['ck', t('checkTab'), null, cnt(ckN)], ...(anOn ? [['an', t('an'), null, cnt(anCount)]] : [])]") &&
     !src.includes("if (tab === 'bench') return h(BenchPanel"))
   check('产品看板详情独立滚动，窄窗抽屉可关闭且不主动滚动列表',
