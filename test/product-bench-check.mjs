@@ -88,6 +88,15 @@ const bench = { ...pack, root: tmp }
 }
 
 {
+  const reqUnrev = { id: 'req.home.unrev', source: { path: 'README.md', heading: '未梳章节', sectionHash: 'deadbeef' }, classification: 'unreviewed', sliceIds: ['feat.home'], reason: '', phase: '一期' }
+  fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [reqUnrev] }))
+  const relatedUnrev = checkIntent(bench, { screens: ['home'] })
+  check('关联未梳理要求待复核', relatedUnrev.status === 'review' && relatedUnrev.reviews.some((f) => f.code === 'requirement_unreviewed' && f.id === 'req.home.unrev'))
+  check('无关未梳理要求不影响当前范围', checkIntent(bench, { screens: ['checkout'] }).status === 'pass')
+  fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
+}
+
+{
   const r = checkIntent(bench, { screens: ['admin'] })
   check('屏未入图失败', !r.ok && r.failures.some((f) => f.code === 'no-screen'))
 }
@@ -115,6 +124,13 @@ const bench = { ...pack, root: tmp }
   const hit = constraintCycle(cyc)
   check('约束层环检测', hit && hit.includes('a') && hit.includes('b'))
   check('无环 depends 通过', !constraintCycle(bench.slices))
+}
+
+{
+  fs.unlinkSync(path.join(tmp, 'design', 'planning.json'))
+  const noManifest = checkIntent(bench, { screens: ['home'] })
+  check('规划登记缺失须复核', noManifest.status === 'review' && noManifest.reviews.some((f) => f.code === 'manifest_missing'))
+  fs.writeFileSync(path.join(tmp, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [], requirements: [] }))
 }
 
 {
