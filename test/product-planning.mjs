@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { sectionsOf, sectionHash, loadPlanning, documentHistory } from '../lib/product-planning/index.js'
+import { sectionsOf, sectionHash, loadPlanning, documentHistory, documentTitle } from '../lib/product-planning/index.js'
 import { renderPlanningHtml } from '../lib/product-planning/markdown-render.js'
 import { planningRoute } from '../lib/product-planning/routes.js'
 
@@ -26,7 +26,33 @@ function registerDoc(root, rel) {
   fs.writeFileSync(file, JSON.stringify(manifest))
 }
 
+
+test('标题取首个 h1，章节 level 对应 # 与 ##', () => {
+  const readme = sectionsOf('# RoboLabs\n\nintro\n\n## 一、定位\n\n## 二、架构\nbody')
+  assert.equal(documentTitle(readme, 'README.md'), 'RoboLabs')
+  assert.equal(readme.find(s => s.heading === 'RoboLabs').level, 1)
+  assert.equal(readme.find(s => s.heading === '一、定位').level, 2)
+  assert.equal(readme.find(s => s.heading === '二、架构').level, 2)
+  const plain = sectionsOf('no heading\n')
+  assert.equal(documentTitle(plain, 'docs/notes.md'), 'notes')
+})
+
+test('目录路由不含章节 content/html 且带 title', async t => {
+  const root = fixture(t)
+  fs.writeFileSync(path.join(root, 'README.md'), '# RoboLabs\n\n## 一、定位\nx\n')
+  const route = planningRoute({ admit: () => true, tracker: { stateOf: () => ({ target: { kind: 'file', root } }) } })
+  async function get(url) { let result; await route({ method: 'GET', url }, { writeHead: (status, headers) => { result = { status, headers } }, end: body => { result.body = JSON.parse(body.toString()) } }); return result }
+  const list = await get('/planning?session=s')
+  assert.equal(list.status, 200)
+  const readme = list.body.documents.find(d => d.path === 'README.md')
+  assert.equal(readme.title, 'RoboLabs')
+  assert.ok(readme.sections.every(s => !('content' in s) && !('html' in s) && s.level >= 1))
+  const hit = await get('/planning?session=s&q=定位')
+  assert.ok(hit.body.documents.some(d => d.sections.some(s => s.heading === '一、定位')))
+})
+
 test('章节哈希稳定且代码块标题不算章节', () => {
+
   const list = sectionsOf('# A\r\nbody  \r\n```\n# code\r\n```\r\n## B\r\nend')
   assert.equal(list.length, 2)
   assert.equal(list[0].sectionHash, sectionHash('# A\nbody\n```\n# code\n```'))

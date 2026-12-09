@@ -325,6 +325,15 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
     const patchOnly = planningHtmlForHistory({ patch: '+added' })
     check('规划：仅补丁时仍走原文展示', patchOnly === '')
   }
+  {
+    const { STYLE } = mod._test
+    check('规划：目录选中左侧强调条、不用整块描边',
+      /\.dd-planning-doc\[aria-pressed=true\]\{[^}]*box-shadow:inset 3px 0 0 var\(--dd-acc\)/.test(STYLE) &&
+      /\.dd-planning-section\[aria-pressed=true\]\{[^}]*box-shadow:inset 3px 0 0 var\(--dd-acc\)/.test(STYLE) &&
+      !/\.dd-planning button\[aria-pressed=true\]\{[^}]*outline:2px solid/.test(STYLE))
+    check('规划：搜索栏与工具条分层 class',
+      /\.dd-planning-search\{/.test(STYLE) && /\.dd-planning-toolbar/.test(STYLE) && /\.dd-planning-head/.test(STYLE))
+  }
 }
 
 // 回到顶部、点当前页签回顶、二级栏吸顶
