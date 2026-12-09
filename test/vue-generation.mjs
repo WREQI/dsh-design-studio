@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { planVueGeneration, applyVueGeneration } from '../lib/vue-generation.js'
+import { planVueGeneration, checkVueGeneration, applyVueGeneration } from '../lib/vue-generation.js'
 
 function setup(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vue-generation-'))
@@ -13,37 +13,34 @@ function setup(t) {
   fs.writeFileSync(path.join(root, 'README.md'), '# plan\noriginal')
   return root
 }
-const plan = root => planVueGeneration(root, 'src/page', { template: '<div>hello</div>', logic: 'export {}\n' })
-const pass = ({ baseline }) => ({ status: 'pass', baseline })
+const options = { template: '<div>hello</div>', logic: 'export {}\n', screens: ['home'], bindings: ['go'], actions: ['open'] }
+const plan = root => planVueGeneration(root, 'src/page', options)
 
-test('生成两个实际文件且界面引用逻辑', async t => {
+test('生成文件计划并向检查器提供完整上下文，但永不自动通过', async t => {
   const root = setup(t), p = plan(root)
-  assert.deepEqual(await applyVueGeneration(p, pass), ['src/page/index.vue', 'src/page/index.ts'])
-  assert.match(fs.readFileSync(path.join(root, 'src/page/index.vue'), 'utf8'), /src="\.\/index\.ts"/)
-  assert.equal(fs.readFileSync(path.join(root, 'src/page/index.ts'), 'utf8'), 'export {}\n')
-})
-
-test('已有业务文件拒绝覆盖并回滚界面', async t => {
-  const root = setup(t), file = path.join(root, 'src/page/index.ts')
-  fs.writeFileSync(file, 'user logic')
-  await assert.rejects(applyVueGeneration(plan(root), pass), /EEXIST/)
-  assert.equal(fs.readFileSync(file, 'utf8'), 'user logic')
+  assert.match(p.files[0].content, /src="\.\/index\.ts"/)
+  const result = await checkVueGeneration(p, args => {
+    assert.deepEqual(args.files, ['src/page/index.vue', 'src/page/index.ts'])
+    assert.deepEqual([args.screens, args.bindings, args.actions], [['home'], ['go'], ['open']])
+    return { status: 'pass', baseline: args.baseline }
+  })
+  assert.equal(result.status, 'review')
+  assert.ok(result.planningIssues.some(i => i.code === 'manifest_missing'))
+  await assert.rejects(applyVueGeneration(p), /自动写入已禁用/)
   assert.equal(fs.existsSync(path.join(root, 'src/page/index.vue')), false)
 })
 
-test('检查后规划变化、计划变化或未通过均拒绝', async t => {
+test('规划或计划变化均拒绝', async t => {
   const root = setup(t), p = plan(root)
-  await assert.rejects(applyVueGeneration(p, () => ({ status: 'review', baseline: p.planningBaseline })))
-  await assert.rejects(applyVueGeneration(p, args => { fs.writeFileSync(path.join(root, 'README.md'), '# changed'); return pass(args) }), /基线已改变/)
+  await assert.rejects(checkVueGeneration(p, () => { fs.writeFileSync(path.join(root, 'README.md'), '# changed'); return { status: 'pass' } }), /基线已改变/)
   const next = plan(root)
-  await assert.rejects(applyVueGeneration(next, args => { next.files[0].content = 'changed'; return pass(args) }), /计划或基线已改变/)
-  assert.equal(fs.existsSync(path.join(root, 'src/page/index.vue')), false)
+  await assert.rejects(checkVueGeneration(next, () => { next.files[0].content = 'changed'; return { status: 'pass' } }), /计划或基线已改变/)
 })
 
-test('拒绝路径逃逸、目录链接及没有检查器', async t => {
+test('拒绝路径逃逸、目录链接和缺失检查上下文', t => {
   const root = setup(t)
-  assert.throws(() => planVueGeneration(root, '../escape', { template: '', logic: '' }))
+  assert.throws(() => planVueGeneration(root, '../escape', options))
   fs.symlinkSync(os.tmpdir(), path.join(root, 'src', 'link'))
-  assert.throws(() => planVueGeneration(root, 'src/link', { template: '', logic: '' }))
-  await assert.rejects(applyVueGeneration(plan(root)), /检查不可用/)
+  assert.throws(() => planVueGeneration(root, 'src/link', options))
+  assert.throws(() => planVueGeneration(root, 'src/page', { template: '', logic: '' }), /检查上下文/)
 })
