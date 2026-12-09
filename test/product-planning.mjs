@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { sectionsOf, sectionHash, loadPlanning, documentHistory, documentTitle } from '../lib/product-planning/index.js'
+import { sectionsOf, sectionHash, loadPlanning, documentHistory, documentTitle, requirementClassificationCounts } from '../lib/product-planning/index.js'
 import { renderPlanningHtml } from '../lib/product-planning/markdown-render.js'
 import { planningRoute } from '../lib/product-planning/routes.js'
 
@@ -49,6 +49,26 @@ test('目录路由不含章节 content/html 且带 title', async t => {
   assert.ok(readme.sections.every(s => !('content' in s) && !('html' in s) && s.level >= 1))
   const hit = await get('/planning?session=s&q=定位')
   assert.ok(hit.body.documents.some(d => d.sections.some(s => s.heading === '一、定位')))
+})
+
+test('目录路由带 classification 汇总与文档 counts', async t => {
+  const root = fixture(t)
+  const p = 'docs/nested/plan.md'
+  const section = sectionsOf(fs.readFileSync(path.join(root, p), 'utf8'))[0]
+  const reqs = [
+    { id: 'R-rule', source: { path: p, heading: section.heading, sectionHash: section.sectionHash }, classification: 'rule', sliceIds: [], reason: '', phase: '1' },
+    { id: 'R-ref', source: { path: 'README.md', heading: 'Readme', sectionHash: 'deadbeef' }, classification: 'reference', sliceIds: [], reason: '', phase: '1' },
+    { id: 'R-def', source: { path: p, heading: section.heading, sectionHash: section.sectionHash }, classification: 'deferred', sliceIds: [], reason: '', phase: '2' },
+    { id: 'R-unrev', source: { path: 'README.md', heading: 'Readme', sectionHash: 'deadbeef' }, classification: 'unreviewed', sliceIds: [], reason: '', phase: '1' },
+  ]
+  fs.writeFileSync(path.join(root, 'design', 'planning.json'), JSON.stringify({ version: 1, documents: [p, 'README.md'], requirements: reqs }))
+  const route = planningRoute({ admit: () => true, tracker: { stateOf: () => ({ target: { kind: 'file', root } }) } })
+  async function get(url) { let result; await route({ method: 'GET', url }, { writeHead: (status, headers) => { result = { status, headers } }, end: body => { result.body = JSON.parse(body.toString()) } }); return result }
+  const list = await get('/planning?session=s')
+  assert.deepEqual(list.body.classification, { total: 4, unreviewed: 1, rule: 1, reference: 1, deferred: 1 })
+  const doc = list.body.documents.find(d => d.path === p)
+  assert.deepEqual(doc.counts, { total: 2, unreviewed: 0, rule: 1, reference: 0, deferred: 1 })
+  assert.equal(requirementClassificationCounts(reqs).total, 4)
 })
 
 test('章节哈希稳定且代码块标题不算章节', () => {
