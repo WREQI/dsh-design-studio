@@ -40,6 +40,11 @@ const exceptions = [
   ['picker.js', '\\ud7af·.,:;', '中日韩字符检测'],
   ['handoff.js', "'·默认'", '供模型及开发者阅读的交接文档，标记默认状态'],
   ['handoff.js', "段没截）` : ''].filter(Boolean).join(' · ')", '交接文档的截图清单'],
+  ['client.js', '${label} · 第 ${s.line} 行', '规划目录同名章节加行号'],
+  ['client.js', "[planningIssueLabel(x.code), x.path, x.heading ? planningSectionLabel(x.heading) : '', x.id, x.message].filter(Boolean).join(' · ')", '规划覆盖缺口行拼接'],
+  ['client.js', '规划来源：${r.source.path} · ${r.source.heading}', '规则页跳转规划来源'],
+  ['client.js', 'DATA_ATTR = seal(/^data-[\\\\-\\\\w.\\\\u00B7-\\\\uFFFF]+$/);', '内嵌规划 Markdown 消毒对 data 属性名的校验'],
+  ['planning-markdown-bundle.cjs', 'DATA_ATTR = seal(/^data-[\\-\\w.\\u00B7-\\uFFFF]+$/);', '规划 Markdown 消毒对 data 属性名的校验'],
 ]
 
 test('lib 中每个中点都有明确的兼容或格式用途', () => {
