@@ -308,8 +308,10 @@ check('社区风格按自身气质或已知标签归类，其余进入社区', [
   check('英文我的页签：Designs / Favorites / Guidelines', (findEl(mineEn, (el) => el.props?.className?.includes('ddp-mineseg'))?.children.flat() || []).map(text).join(',') === 'Planning,Product board,Designs,Favorites,Guidelines')
 }
 {
-  const { planningSectionLabel, planningIssueLabel, planningCatalogAlert, planningSectionNavLabel, planningDocBody, planningHistorySnippet, planningRenderMarkdown, planningHtmlForDoc, planningHtmlForHistory } = mod._test
+  const { planningSectionLabel, planningIssueLabel, planningCatalogAlert, planningSectionNavLabel, planningDocNavPrimary, planningSectionNavPad, planningDocBody, planningHistorySnippet, planningRenderMarkdown, planningHtmlForDoc, planningHtmlForHistory } = mod._test
   check('规划：无标题节显示占位', planningSectionLabel('') === '（无标题节）' && planningSectionLabel('总则') === '总则')
+  check('规划：目录文档主标签用 title', planningDocNavPrimary({ path: 'docs/README.md', title: 'RoboLabs' }) === 'RoboLabs' && planningDocNavPrimary({ path: 'docs/x.md' }) === 'docs/x.md')
+  check('规划：章节 level 缩进', planningSectionNavPad(1) === 14 && planningSectionNavPad(3) === 34 && planningSectionNavPad(99) === 64)
   check('规划：读取根因区分未绑仓库', planningCatalogAlert({ ok: false, issues: [{ code: 'root_missing' }] }).includes('design/slices'))
   check('规划：重复标题目录带行号', planningSectionNavLabel([{ heading: 'A', line: 1 }, { heading: 'A', line: 9 }], { heading: 'A', line: 9 }) === 'A · 第 9 行')
   check('规划：历史优先正文再补丁', planningHistorySnippet({ text: '全文' }) === '全文' && planningHistorySnippet({ patch: 'diff' }) === 'diff')
