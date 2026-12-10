@@ -1979,6 +1979,19 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     src.includes("t('genCheckFirst')") && !src.includes("if (tab === 'bench') return h(BenchPanel"))
   check('三态汇总不倾倒 id', T.summarizeGenIssues([{ code: 'forbidden', message: '踩到禁边' }, { code: 'forbidden', message: '另一条' }, { code: 'deferred_requirement', message: '后续阶段' }]).length === 2 &&
     T.benchScreenKey('home.html') === 'home')
+  check('规划检查空闲不装成正在跑：gate=null 显示先检查，running 才转圈', (() => {
+    const t = (k) => ({ genRunning: '正在跑三态检查…', genIdle: '转代码前须先过规划覆盖与三态检查。', genCheckFirst: '先检查', genPass: '检查通过', genBlocked: '阻塞', genReview: '待复核', genPassNote: 'n', genWhyBlocked: 'b', genWhyReview: 'r', genRecheck: '再查', genCheckFail: 'f', csep: '：' }[k] || k)
+    const idle = T.GenGatePanel({ t, gate: null, onRun: () => {} })
+    const idleText = JSON.stringify(idle)
+    const run = T.GenGatePanel({ t, gate: { running: true }, onRun: () => {} })
+    const runText = JSON.stringify(run)
+    const done = T.GenGatePanel({ t, gate: { running: false, status: 'pass' }, onRun: () => {} })
+    return idleText.includes('先检查') && idleText.includes('转代码前须先过') && !idleText.includes('正在跑三态检查') &&
+      runText.includes('正在跑三态检查') && !runText.includes('先检查') &&
+      JSON.stringify(done).includes('检查通过') &&
+      src.includes('if (gate && gate.running)') &&
+      src.includes("handoffScopeKeys(shown, { cur: (curScreen && curScreen.key) || focus })")
+  })())
   check('转代码写盘取自设计 bundle 而非占位', !src.includes('await-design-handoff') &&
     src.includes('genBundleQuery') && src.includes('vueMarkupFromScreens') && src.includes('genBindingsForScope'))
   check('转代码闸默认当前屏而非全部画布', (() => {
