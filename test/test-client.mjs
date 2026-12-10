@@ -1981,6 +1981,13 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     T.benchScreenKey('home.html') === 'home')
   check('转代码写盘取自设计 bundle 而非占位', !src.includes('await-design-handoff') &&
     src.includes('genBundleQuery') && src.includes('vueMarkupFromScreens') && src.includes('genBindingsForScope'))
+  check('转代码闸默认当前屏而非全部画布', (() => {
+    const screens = [{ key: 'index.html' }, { key: 'screen-scenes.html' }]
+    const cur = 'index.html'
+  return T.handoffScopeKeys(screens, { cur }).join() === 'index.html' &&
+    T.handoffScopeKeys(screens, { cur, scopeAll: true }).length === 2 &&
+    T.handoffScopeKeys(screens, { page: 'screen-scenes.html', scopeAll: false }).join() === 'screen-scenes.html'
+  })() && src.includes('handoffScopeKeys'))
   check('vuegen 不因面板默认 React 阻断，用户点过非 Vue 仍拒绝',
     !T.vueGenFwBlocked('react', false) && T.vueGenFwBlocked('react', true) &&
     !T.vueGenFwBlocked('vue', true) && !T.vueGenFwBlocked('same', false) &&
