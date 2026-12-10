@@ -1988,6 +1988,15 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     T.handoffScopeKeys(screens, { cur, scopeAll: true }).length === 2 &&
     T.handoffScopeKeys(screens, { page: 'screen-scenes.html', scopeAll: false }).join() === 'screen-scenes.html'
   })() && src.includes('handoffScopeKeys'))
+  check('生成默认目录安全且路径始终可输入', (() => {
+    const root = '/product', design = '/product/design/phase1-dcd'
+    const panel = src.slice(src.indexOf('function HandoffPanel('), src.indexOf('// 认出来的产品名'))
+    return ['', root, design, '/product/design/phase1-dcd/page'].every(d => T.vueGenDest(design, root, d) === 'generated/vue-smoke') &&
+      T.vueGenDest(design, root, '/product/output') === 'output' &&
+      panel.includes("h('input', { type: 'text', value: dest") && panel.includes("'aria-label': t('hoDest')") &&
+      !panel.includes("className: 'pathv'") && !panel.includes("!pick || !dest.trim()") &&
+      src.includes('const directory = vueGenDest(designRoot, productRoot, dest)')
+  })())
   check('vuegen 不因面板默认 React 阻断，用户点过非 Vue 仍拒绝',
     !T.vueGenFwBlocked('react', false) && T.vueGenFwBlocked('react', true) &&
     !T.vueGenFwBlocked('vue', true) && !T.vueGenFwBlocked('same', false) &&
