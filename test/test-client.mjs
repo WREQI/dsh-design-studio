@@ -2030,7 +2030,8 @@ check('画笔标注：橡皮不会擦掉离笔画有段距离的圈/框/箭头',
     /\.dd-bwork\{display:grid;grid-template-columns:minmax\(0,1fr\) 350px/.test(T.STYLE) &&
     /\.dd-bcols\{[^}]*overflow:auto/.test(T.STYLE) && /\.dd-bench \.dd-bopen\{overflow:auto/.test(T.STYLE) &&
     /@media \(max-width:900px\)\{\.ddp \.dd-bench \.dd-bwork/.test(T.STYLE) &&
-    src.includes("className: 'dd-bopen' + (open ? ' is-open' : '')") && src.includes("onClick: () => setOpen(null), 'aria-label': t('close')") &&
+    src.includes("className: 'dd-bopen' + (open ? ' is-open' : '')") && src.includes("onClick: close, 'aria-label': t('close')") &&
+    src.includes('const close = () => { setQuery(null); setOpen(null) }') &&
     !src.slice(src.indexOf('function BenchPanel('), src.indexOf('function RulesPanel(')).includes('scrollIntoView'))
   check('检查面板窄窗限高且看板可滚动',
     /\.ddp \.dd-sheet\[data-sheet=check\]\{max-height:min\(calc\(100% - var\(--above\) - 52px\),64%\)\}/.test(T.STYLE) &&
