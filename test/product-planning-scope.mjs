@@ -55,6 +55,16 @@ test('binding 过滤仅返回关联瘦要求与计数', async t => {
   const byScreen = await get('/planning?session=s&screen=other')
   assert.deepEqual(byScreen.body.classification.total, 1)
   assert.equal(byScreen.body.requirements[0].id, 'R-other')
+
+  for (const query of ['screen=missing', 'binding=nav.missing']) {
+    const unmatched = await get(`/planning?session=s&${query}`)
+    const empty = { total: 0, unreviewed: 0, rule: 0, reference: 0, deferred: 0 }
+    assert.equal(unmatched.status, 200)
+    assert.deepEqual(unmatched.body.scope.sliceIds, [])
+    assert.deepEqual(unmatched.body.requirements, [])
+    assert.deepEqual(unmatched.body.classification, empty)
+    for (const doc of unmatched.body.documents) assert.deepEqual(doc.counts, empty)
+  }
 })
 
 test('目录无 path 仍不含章节正文', async t => {
